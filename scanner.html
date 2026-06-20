@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RA Ticket Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --gold: #d4af6a;
+      --navy: #11142a;
+      --green: #1f8a4c;
+      --red: #c93a3a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--navy);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    h1 {
+      font-size: 18px;
+      letter-spacing: 1px;
+      margin: 8px 0 16px;
+      color: var(--gold);
+      text-align: center;
+    }
+    #startScreen {
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+    }
+    #startBtn {
+      margin-top: 20px;
+      padding: 14px 28px;
+      border-radius: 10px;
+      border: none;
+      background: var(--gold);
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 16px;
+    }
+    #reader {
+      width: 100%;
+      max-width: 420px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--gold);
+      display: none;
+    }
+    #status {
+      margin-top: 14px;
+      font-size: 14px;
+      color: #bbb;
+      text-align: center;
+      min-height: 20px;
+    }
+    .manual-entry {
+      margin-top: 16px;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      gap: 8px;
+    }
+    .manual-entry input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #444;
+      background: #1c2040;
+      color: #fff;
+      font-size: 14px;
+      text-transform: uppercase;
+    }
+    .manual-entry button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      background: var(--gold);
+      color: #11142a;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .help-text {
+      margin-top: 18px;
+      font-size: 12px;
+      color: #888;
+      text-align: center;
+      max-width: 380px;
+      line-height: 1.5;
+    }
+    #retryBtn {
+      margin-top: 14px;
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: var(--gold);
+      color: var(--navy);
+      font-weight: 600;
+      font-size: 14px;
+      display: none;
+    }
+    /* Popup */
+    #overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    #popup {
+      background: #fff;
+      color: #222;
+      width: 100%;
+      max-width: 360px;
+      border-radius: 16px;
+      overflow: hidden;
+      text-align: center;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+    }
+    #popupHeader {
+      padding: 18px 16px 14px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #fff;
+    }
+    #popupHeader.success { background: var(--green); }
+    #popupHeader.duplicate { background: #b9871f; }
+    #popupHeader.error { background: var(--red); }
+    #popupBody { padding: 18px 22px 8px; text-align: left; }
+    .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+    .row:last-child { border-bottom: none; }
+    .row span:first-child { color: #888; }
+    .row span:last-child { font-weight: 600; text-align: right; }
+    #popupFooter { padding: 16px 22px 22px; }
+    #closeBtn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      background: var(--navy);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .pulse { animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+  </style>
+</head>
+<body>
+  <h1>REDEFINING ARTISTRY<br>Ticket Scanner</h1>
+
+  <div id="startScreen">
+    <div style="font-size:14px;color:#bbb;">This window scans tickets and sends results to your check-in tab.</div>
+    <button id="startBtn" onclick="startScanner()">Start Camera</button>
+    <button id="retryBtn" onclick="startScanner()">Try Again</button>
+    <div id="startStatus" class="help-text"></div>
+  </div>
+
+  <div id="reader"></div>
+  <div id="status"></div>
+
+  <div class="manual-entry" id="manualEntryWrap" style="display:none;">
+    <input id="manualCode" type="text" placeholder="Or type ticket no. e.g. RA270001" autocapitalize="characters">
+    <button onclick="submitManual()">Check In</button>
+  </div>
+
+  <div class="help-text">
+    Keep this window open next to your check-in tab. Each scan is sent there automatically and the result will pop up here too.
+  </div>
+
+  <div id="overlay">
+    <div id="popup">
+      <div id="popupHeader"></div>
+      <div id="popupBody"></div>
+      <div id="popupFooter">
+        <button id="closeBtn" onclick="closePopup()">Scan Next Ticket</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // If your check-in tab's window.postMessage calls should only be accepted
+    // from a specific origin, set it here. Left as '*' because ticket numbers
+    // are not sensitive data, but you can tighten this if you prefer.
+    const OPENER_TARGET_ORIGIN = '*';
+
+    let processing = false;
+    let scanner;
+
+    function onScanSuccess(decodedText) {
+      if (processing) return;
+      processing = true;
+      document.getElementById('status').innerText = 'Sending ' + decodedText + ' …';
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ type: 'RA_SCAN', ticketNo: decodedText }, OPENER_TARGET_ORIGIN);
+      } else {
+        processing = false;
+        showPopup({ ok: false, message: 'Lost connection to the check-in tab. Reopen this scanner from the main app.' });
+        if (scanner) scanner.pause(true);
+      }
+    }
+
+    function submitManual() {
+      const code = document.getElementById('manualCode').value.trim();
+      if (!code || processing) return;
+      processing = true;
+      document.getElementById('manualCode').value = '';
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ type: 'RA_SCAN', ticketNo: code }, OPENER_TARGET_ORIGIN);
+      } else {
+        processing = false;
+        showPopup({ ok: false, message: 'Lost connection to the check-in tab. Reopen this scanner from the main app.' });
+      }
+    }
+
+    window.addEventListener('message', function (event) {
+      const msg = event.data;
+      if (!msg || msg.type !== 'RA_RESULT') return;
+      processing = false;
+      document.getElementById('status').innerText = '';
+      showPopup(msg.result);
+    });
+
+    function showPopup(r) {
+      const header = document.getElementById('popupHeader');
+      const body = document.getElementById('popupBody');
+      document.getElementById('overlay').style.display = 'flex';
+
+      if (!r.ok) {
+        header.className = 'error';
+        header.innerText = '✕ Not Found';
+        body.innerHTML = '<div class="row"><span>Error</span><span>' + (r.message || 'Ticket not found') + '</span></div>';
+        return;
+      }
+
+      header.className = r.alreadyAttended ? 'duplicate' : 'success';
+      header.innerText = r.alreadyAttended ? '⚠ Already Checked In' : '✓ Checked In';
+
+      body.innerHTML =
+        '<div class="row"><span>Ticket No.</span><span>' + r.ticketNo + '</span></div>' +
+        '<div class="row"><span>Seat No.</span><span>' + r.seatNo + '</span></div>' +
+        '<div class="row"><span>Show Time</span><span>' + r.showTime + '</span></div>' +
+        '<div class="row"><span>Ticket Type</span><span>' + r.ticketType + '</span></div>' +
+        '<div class="row"><span>Scan Time</span><span>' + r.scanTime + '</span></div>';
+    }
+
+    function closePopup() {
+      document.getElementById('overlay').style.display = 'none';
+      if (scanner) scanner.resume();
+    }
+
+    function startScanner() {
+      document.getElementById('startStatus').innerText = '';
+      document.getElementById('retryBtn').style.display = 'none';
+      document.getElementById('startBtn').style.display = 'none';
+
+      if (!scanner) scanner = new Html5Qrcode('reader');
+
+      scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 250, height: 250 } },
+        onScanSuccess
+      ).then(() => {
+        document.getElementById('reader').style.display = 'block';
+        document.getElementById('manualEntryWrap').style.display = 'flex';
+        document.getElementById('status').innerText = "Point the camera at a ticket's QR code";
+      }).catch((err) => {
+        document.getElementById('manualEntryWrap').style.display = 'flex';
+        document.getElementById('retryBtn').style.display = 'inline-block';
+        const name = (err && err.name) || '';
+        let msg = 'Camera error: ' + err;
+        if (name === 'NotAllowedError' || /Permission denied/i.test(String(err))) {
+          msg = 'Camera permission was denied. Tap the site info icon (lock/ⓘ) in your browser\'s address bar → Permissions → Camera → Allow, then tap "Try Again".';
+        } else if (name === 'NotFoundError') {
+          msg = 'No camera was found on this device.';
+        } else if (name === 'NotReadableError') {
+          msg = 'The camera is being used by another app. Close other camera apps and tap "Try Again".';
+        }
+        document.getElementById('startStatus').innerText = msg;
+      });
+    }
+  </script>
+</body>
+</html>
